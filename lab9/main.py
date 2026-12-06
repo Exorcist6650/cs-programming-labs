@@ -1,111 +1,175 @@
 import math
+from collections.abc import Iterable
 
 
-def analyze(levels, threshold):
-    # Initial states
-    min_level = levels[0]
-    max_level = levels[0]
+def validate_volume(
+        volume_value :float, 
+        exception_text :str) -> float:
+    '''Validates volume level in range.
 
-    total_q = 0.0
-    loud_count = 0
-    first_loud = None
-    last_loud = None
-
-    current_start = None
-    current_length = 0
-    current_q = 0.0
-
-    best_start = None
-    best_end = None
-    best_length = 0
-    best_q = 0.0
-
-    # Calculating 
+    Raises:
+        ValueError: if volume is not in range.
+    '''
+    volume = volume_value
+    if not(0 <= volume <= 120):
+        raise ValueError(exception_text)
     
-    for i, level in enumerate(levels):
-        q = 10 ** (level / 10)
+    return volume
+
+def analyze(
+        volumes :Iterable[float], 
+        threshold :float) -> tuple[float | int | None]:
+    '''Analyze volume leves.
+    
+    Returns:
+        Tuple of analyze values.
+    '''
+    # States
+    min_volume_level :float = volumes[0]
+    max_volume_level :float = volumes[0]
+
+    total_q :float = 0.0
+    loud_volumes_amount :int = 0
+    first_loud_volume :int | None = None
+    last_loud_volume :int | None = None
+    
+    longest_loud_volume_start :int | None = None
+    longest_loud_volume_end :int | None = None
+    longest_loud_volume_length :int | None = 0
+    longest_loud_volume_eq :float | None = 0.0
+
+    # Longest loud volume helpers
+    current_fragment_start :int | None = None
+    current_fragment_length :int | None = 0
+    current_fragment_eq :float = 0.0
+
+    # Analyzing 
+    for i, volume in enumerate(volumes):
+
+        # Add q to total q level
+        q = 10 ** (volume / 10)
         total_q += q
 
-        min_level = min(min_level, level)
-        max_level = max(max_level, level)
+        # Looking for max and min levels
+        min_volume_level = min(min_volume_level, volume)
+        max_volume_level = max(max_volume_level, volume)
 
-        if level >= threshold:
-            loud_count += 1
+        # Analyze for loud volume
+        if volume >= threshold:
 
-            # First loud if is none
-            if first_loud is None:
-                first_loud = i
+            # Increase loud volumes amount
+            loud_volumes_amount += 1
 
-            # Last loud
-            last_loud = i
+            # If this loud volume is first
+            if first_loud_volume is None:
+                first_loud_volume = i
 
-            if current_length == 0:
-                current_start = i
-                current_q = 0.0
+            # Set this loud volume as last 
+            last_loud_volume = i
 
-            current_length += 1
-            current_q += q
+            # Start for a new loud volume fragment 
+            if current_fragment_length == 0:
+                current_fragment_start = i
+                current_fragment_eq = 0.0
 
-            if current_length > best_length:
-                best_length = current_length
-                best_start = current_start
-                best_end = i
-                best_q = current_q
+            # Increase helpers values 
+            current_fragment_length += 1
+            current_fragment_eq += q
+
+            # If current loud volume fragment is longer than previous
+            if current_fragment_length > longest_loud_volume_length:
+                longest_loud_volume_length = current_fragment_length
+                longest_loud_volume_start = current_fragment_start
+                longest_loud_volume_end = i
+                longest_loud_volume_eq = current_fragment_eq
         else:
-            current_length = 0
-            current_q = 0.0
 
-    record_eq = 10 * math.log10(total_q / len(levels))
+            # Reset values to next loud fragment
+            current_fragment_length = 0
+            current_fragment_eq = 0.0
 
-    # Return no loud
-    if loud_count == 0:
-        return (
-            min_level, max_level, record_eq, loud_count,
-            None, None, None, None, None
-        )
+    # eq for whole record
+    record_eq = 10 * math.log10(total_q / len(volumes))
 
-    fragment_eq = 10 * math.log10(best_q / best_length)
+    # Loud volume eq only if record has loud volumes
+    fragment_eq = \
+        10 * math.log10(
+            longest_loud_volume_eq / longest_loud_volume_length) \
+        if loud_volumes_amount != 0 \
+        else None
 
-    # Return standard
+    # Return 
     return (
-        min_level, max_level, record_eq, loud_count,
-        first_loud, last_loud, best_start, best_end, fragment_eq
+        min_volume_level, 
+        max_volume_level, 
+        record_eq, 
+        loud_volumes_amount,
+        first_loud_volume, 
+        last_loud_volume, 
+        longest_loud_volume_start, 
+        longest_loud_volume_end, 
+        fragment_eq
     )
 
 
-def main():
-    # Input
-    threshold = float(input())
-    line = input()
+def main() -> None:
+    # Exception text
+    value_error_text = 'Not valid data'
 
-    # Check empty
-    if not line.strip():
+    # Input
+    volume_threshold = float(input())
+    volume_levels_line = input()
+
+    # Check empty line | exit program
+    if not volume_levels_line.strip():
         print("Нет записи")
         return
 
-    # Calculate data
-    levels = list(map(float, line.split()))
-    result = analyze(levels, threshold)
+    # Parse volume levels
+    volume_levels = [validate_volume(
+        float(volume_level), value_error_text) 
+        for volume_level in volume_levels_line.split()]
+    
+    record_result = analyze(volume_levels, volume_threshold)
 
     # Parse data
-    min_level, max_level, record_eq, loud_count = result[:4]
-    first_loud, last_loud, fragment_start, fragment_end, fragment_eq = result[4:]
+    (min_volume_level, 
+     max_volume_level, 
+     record_eq, 
+     loud_volumes_amount,
+     first_loud_volume, 
+     last_loud_volume, 
+     longest_loud_fragment_start, 
+     longest_loud_fragment_end, 
+     longest_loud_fragment_eq) = record_result
 
-    # Output
-    print(f"Уровень: от {min_level:.1f} до {max_level:.1f} дБ")
-    print(f"Эквивалентный уровень записи: {record_eq:.1f} дБ")
-    print(f"Громких секунд: {loud_count}")
+    
+    # First part of output
+    standard_output_part = (
+        f'Уровень: от {min_volume_level:.1f} до {max_volume_level:.1f} дБ\n'
+        f'Эквивалентный уровень записи: {record_eq:.1f} дБ\n'
+        f'Громких секунд: {loud_volumes_amount}\n')
 
-    if loud_count == 0:
-        print("Первая громкая секунда: нет")
-        print("Последняя громкая секунда: нет")
-        print("Самый длинный фрагмент: нет")
-        print("Эквивалентный уровень фрагмента: нет")
-    else:
-        print(f"Первая громкая секунда: {first_loud}")
-        print(f"Последняя громкая секунда: {last_loud}")
-        print(f"Самый длинный фрагмент: {fragment_start}-{fragment_end}")
-        print(f"Эквивалентный уровень фрагмента: {fragment_eq:.1f} дБ")
+
+    # Second part of output
+    optional_output_part = ''
+    match loud_volumes_amount:
+        case 0:
+            optional_output_part = (
+                'Первая громкая секунда: нет\n'
+                'Последняя громкая секунда: нет\n'
+                'Самый длинный фрагмент: нет\n'
+                'Эквивалентный уровень фрагмента: нет\n')
+        case _:
+            optional_output_part = (
+                f'Первая громкая секунда: {first_loud_volume}\n'
+                f'Последняя громкая секунда: {last_loud_volume}\n'
+                'Самый длинный фрагмент: ' 
+                f'{longest_loud_fragment_start}-{longest_loud_fragment_end}\n'
+                f'Эквивалентный уровень фрагмента: {longest_loud_fragment_eq:.1f} дБ')
+
+    # Merging strings 
+    print(standard_output_part + optional_output_part)
 
 
 if __name__ == "__main__":
