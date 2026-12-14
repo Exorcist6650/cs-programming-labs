@@ -183,7 +183,7 @@ class SignalHandler:
 
     @staticmethod
     def get_sorted_requests(image_empty_symbols :SignalsDictionary,
-                        signals :SignalsDictionary) -> list[int]:
+                        signals :SignalsDictionary) -> tuple[int]:
         '''Create sorted requests list.
         
         Args:
